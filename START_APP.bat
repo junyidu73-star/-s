@@ -1,0 +1,146 @@
+@echo off
+REM PRISMA Deep Research Agent - Startup Script
+
+setlocal enabledelayedexpansion
+
+echo.
+echo ??????????????????????????????????????????????????????????????????
+echo ?   PRISMA Deep Research Agent - Application Startup             ?
+echo ??????????????????????????????????????????????????????????????????
+echo.
+
+REM Check if venv exists
+if not exist venv (
+    echo Creating Python virtual environment...
+    python -m venv venv
+    if errorlevel 1 (
+        echo Error: Failed to create virtual environment
+        pause
+        exit /b 1
+    )
+)
+
+REM Activate venv
+echo Activating Python environment...
+call venv\Scripts\activate.bat
+
+REM Check if dependencies are installed
+echo Checking Python dependencies...
+pip list 2>nul | findstr fastapi >nul
+if errorlevel 1 (
+    echo Installing Python dependencies (this may take a minute)...
+    pip install -q -r requirements.txt
+    if errorlevel 1 (
+        echo Error: Failed to install Python dependencies
+        pause
+        exit /b 1
+    )
+)
+
+REM Check frontend dependencies
+echo Checking Node.js dependencies...
+if not exist "frontend\node_modules" (
+    echo Installing Node.js dependencies (this may take a minute)...
+    cd frontend
+    call npm install --legacy-peer-deps -q
+    if errorlevel 1 (
+        echo Error: Failed to install Node.js dependencies
+        pause
+        exit /b 1
+    )
+    cd ..
+)
+
+echo.
+echo ??????????????????????????????????????????????????????????????????
+echo ?          All dependencies installed successfully!               ?
+echo ??????????????????????????????????????????????????????????????????
+echo.
+
+REM Copy environment file if not exists
+if not exist .env (
+    echo Creating .env file from template...
+    copy .env.example .env >nul
+    echo Note: Update .env with your API keys if needed
+)
+
+echo.
+echo Starting PRISMA Deep Research Agent...
+echo.
+
+REM Create two separate startup options
+color 0A
+echo ??????????????????????????????????????????????????????????????????
+echo ?                  Choose Startup Option                         ?
+echo ?                                                                ?
+echo ?  1. Run Backend Only (API at http://localhost:8000)           ?
+echo ?  2. Run Frontend Only (UI at http://localhost:3000)           ?
+echo ?  3. Run Both (Recommended - opens 2 windows)                  ?
+echo ?  4. Exit                                                       ?
+echo ?                                                                ?
+echo ??????????????????????????????????????????????????????????????????
+echo.
+
+set /p choice="Enter your choice (1-4): "
+
+if "%choice%"=="1" (
+    color 0B
+    echo.
+    echo Starting Backend (FastAPI)...
+    echo.
+    echo ? Backend running at: http://localhost:8000
+    echo ? API Docs at: http://localhost:8000/docs
+    echo.
+    echo Press Ctrl+C to stop
+    echo.
+    python -m uvicorn backend.main:app --reload --port 8000
+) else if "%choice%"=="2" (
+    color 0C
+    echo.
+    echo Starting Frontend (Next.js)...
+    echo.
+    echo ? Frontend running at: http://localhost:3000
+    echo ? Note: Backend must be running separately
+    echo.
+    echo Press Ctrl+C to stop
+    echo.
+    cd frontend
+    call npm run dev
+) else if "%choice%"=="3" (
+    color 0A
+    echo.
+    echo Starting both Backend and Frontend...
+    echo.
+    echo ? Backend will run at: http://localhost:8000
+    echo ? Frontend will run at: http://localhost:3000
+    echo ? API Docs at: http://localhost:8000/docs
+    echo.
+
+    REM Start backend in new window
+    start "PRISMA Backend" cmd /k "cd /d %cd% && venv\Scripts\activate && python -m uvicorn backend.main:app --reload --port 8000"
+
+    REM Wait a bit for backend to start
+    timeout /t 3 /nobreak
+
+    REM Start frontend in new window
+    start "PRISMA Frontend" cmd /k "cd /d %cd%\frontend && npm run dev"
+
+    REM Wait a bit
+    timeout /t 3 /nobreak
+
+    echo.
+    echo ? Both servers started in separate windows
+    echo ? Frontend should open automatically at http://localhost:3000
+    echo.
+    timeout /t 5 /nobreak
+
+) else if "%choice%"=="4" (
+    echo Exiting...
+    exit /b 0
+) else (
+    echo Invalid choice. Please run the script again.
+    pause
+    exit /b 1
+)
+
+pause

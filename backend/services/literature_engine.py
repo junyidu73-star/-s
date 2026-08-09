@@ -273,15 +273,25 @@ class PrismaLiteratureEngine:
         """
         config = get_api_config()
         api_key = user_key if user_key else config["api_key"]
+        base_url = config["base_url"]
+        model = config["model"]
+
+        # Interceptor: a user-supplied key of exactly "ollama" (case-insensitive)
+        # routes this call to a local Ollama instance instead of the configured
+        # cloud endpoint, regardless of API_BASE_URL/MODEL_NAME env settings.
+        if user_key and user_key.strip().lower() == "ollama":
+            base_url = "http://localhost:11434/v1"
+            api_key = "ollama"
+            model = "qwen2.5-coder:7b"
 
         resp = await client.post(
-            f"{config['base_url']}/chat/completions",
+            f"{base_url}/chat/completions",
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json"
             },
             json={
-                "model": config["model"],
+                "model": model,
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.3,
                 "max_tokens": max_tokens
